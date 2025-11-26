@@ -44,7 +44,7 @@ function PrivateRoute({ children }: PrivateRouteProps): JSX.Element {
 		featureFlags,
 	} = useAppContext();
 
-	const isAdmin = user.role === USER_ROLES.ADMIN;
+        const isAdmin = user.role === USER_ROLES.ADMIN;
         const mapRoutes = useMemo(
                 () =>
                         new Map(
@@ -64,7 +64,6 @@ function PrivateRoute({ children }: PrivateRouteProps): JSX.Element {
                 () => [ROUTES.ALL_DASHBOARD, ROUTES.DASHBOARD, ROUTES.DASHBOARD_WIDGET],
                 [],
         );
-	const { isCloudUser: isCloudUserVal } = useGetTenantLicense();
 
 	const [orgData, setOrgData] = useState<Organization | undefined>(undefined);
 
@@ -239,6 +238,40 @@ function PrivateRoute({ children }: PrivateRouteProps): JSX.Element {
 
         // eslint-disable-next-line sonarjs/cognitive-complexity
         useEffect(() => {
+                        const isMonitoringUser =
+                        user?.email?.toLowerCase() === 'monitoring' ||
+                        user?.displayName?.toLowerCase() === 'monitoring';
+
+                if (isMonitoringUser) {
+                        const monitoringAllowList = [
+                                ROUTES.LOGIN,
+                                ROUTES.SIGN_UP,
+                                ROUTES.ALL_DASHBOARD,
+                                `${ROUTES.ALL_DASHBOARD}/*`,
+                        ];
+
+                        const isMonitoringRouteAllowed =
+                                matchPath(pathname, {
+                                        path: monitoringAllowList,
+                                }) !== null;
+
+                        if (!isMonitoringRouteAllowed) {
+                                if (isLoggedInState) {
+                                        history.push(ROUTES.UN_AUTHORIZED);
+                                } else {
+                                        history.push(ROUTES.LOGIN);
+                                }
+                                return;
+                        }
+
+                        if (
+                                isLoggedInState &&
+                                (pathname === ROUTES.LOGIN || pathname === ROUTES.SIGN_UP)
+                        ) {
+                                history.replace(ROUTES.ALL_DASHBOARD);
+                                return;
+                        }
+                }
                 if (
                         isLoggedInState &&
                         user.role === USER_ROLES.VIEWER &&
