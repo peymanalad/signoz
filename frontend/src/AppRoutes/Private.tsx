@@ -45,20 +45,25 @@ function PrivateRoute({ children }: PrivateRouteProps): JSX.Element {
 	} = useAppContext();
 
 	const isAdmin = user.role === USER_ROLES.ADMIN;
-	const mapRoutes = useMemo(
-		() =>
-			new Map(
+        const mapRoutes = useMemo(
+                () =>
+                        new Map(
 				[...routes, LIST_LICENSES, SUPPORT_ROUTE].map((e) => {
 					const currentPath = matchPath(pathname, {
 						path: e.path,
 					});
 					return [currentPath === null ? null : 'current', e];
 				}),
-			),
-		[pathname],
-	);
-	const isOldRoute = oldRoutes.indexOf(pathname) > -1;
-	const currentRoute = mapRoutes.get('current');
+                        ),
+                [pathname],
+        );
+        const isOldRoute = oldRoutes.indexOf(pathname) > -1;
+        const currentRoute = mapRoutes.get('current');
+        const { isCloudUser: isCloudUserVal } = useGetTenantLicense();
+        const viewerDashboardRoutes = useMemo(
+                () => [ROUTES.ALL_DASHBOARD, ROUTES.DASHBOARD, ROUTES.DASHBOARD_WIDGET],
+                [],
+        );
 	const { isCloudUser: isCloudUserVal } = useGetTenantLicense();
 
 	const [orgData, setOrgData] = useState<Organization | undefined>(undefined);
@@ -232,11 +237,21 @@ function PrivateRoute({ children }: PrivateRouteProps): JSX.Element {
 		}
 	}, [currentRoute, featureFlags]);
 
-	// eslint-disable-next-line sonarjs/cognitive-complexity
-	useEffect(() => {
-		// if it is an old route navigate to the new route
-		if (isOldRoute) {
-			const redirectUrl = oldNewRoutesMapping[pathname];
+        // eslint-disable-next-line sonarjs/cognitive-complexity
+        useEffect(() => {
+                if (
+                        isLoggedInState &&
+                        user.role === USER_ROLES.VIEWER &&
+                        (!currentRoute ||
+                                !viewerDashboardRoutes.includes(currentRoute.path))
+                ) {
+                        history.push(ROUTES.ALL_DASHBOARD);
+                        return;
+                }
+
+                // if it is an old route navigate to the new route
+                if (isOldRoute) {
+                        const redirectUrl = oldNewRoutesMapping[pathname];
 
 			const newLocation = {
 				...location,
@@ -285,8 +300,16 @@ function PrivateRoute({ children }: PrivateRouteProps): JSX.Element {
 		} else {
 			setLocalStorageApi(LOCALSTORAGE.UNAUTHENTICATED_ROUTE_HIT, pathname);
 			history.push(ROUTES.LOGIN);
-		}
-	}, [isLoggedInState, pathname, user, isOldRoute, currentRoute, location]);
+                }
+        }, [
+                isLoggedInState,
+                pathname,
+                user,
+                isOldRoute,
+                currentRoute,
+                location,
+                viewerDashboardRoutes,
+        ]);
 
 	// NOTE: disabling this rule as there is no need to have div
 	// eslint-disable-next-line react/jsx-no-useless-fragment
